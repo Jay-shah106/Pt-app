@@ -263,8 +263,8 @@ summary{color:var(--navy2);font-weight:750!important;padding:7px 2px!important}
 <div class="cd"><label>શહેર/વિસ્તારનું નામ (શોધ વધુ સાચી કરવા માટે, એક વાર લખો)</label>
 <input id="mpcity" placeholder="દા.ત. સુરત">
 <div class="r"><button id="mpgeo">🌐 સરનામા પરથી શોધો (જે બાકી હોય)</button><button class="g" id="mpclr">બધા જૂથ (ફિલ્ટર કાઢો)</button></div>
-<div class="mu" id="mpgm">આ માટે ઇન્ટરનેટ જોઈશે. સરનામું અધૂરું હોય તો ખોટી જગ્યા પણ આવી શકે — લીલું ટપકું (GPS) હંમેશા વધુ ભરોસાપાત્ર.</div><div class="mu">ફક્ત જે ટેનામેન્ટ પર EC/RC રજિસ્ટ્રેશન છે, તે જ અહીં આવે છે. ⚠️ ચિહ્નવાળાં ડિફોલ્ટર છે.</div></div>
-<div id="mpmap" style="height:300px;border-radius:14px;overflow:hidden;margin:10px 0;background:var(--bd)"></div>
+<div class="mu" id="mpgm">આ માટે ઇન્ટરનેટ જોઈશે. સરનામું અધૂરું હોય તો ખોટી જગ્યા પણ આવી શકે — લીલું ટપકું (GPS) હંમેશા વધુ ભરોસાપાત્ર. જો તમારો વિસ્તાર OpenStreetMap પર ખાલી/અધૂરો દેખાય (નાના ગામ/વિસ્તાર માટે સામાન્ય છે), તો ઉપર "🛰️ સેટેલાઇટ" દબાવી સાચા ફોટા પરથી બિલ્ડિંગ જુઓ, અથવા નીચે દરેક સરનામા સામે "Google Maps પર શોધો" દબાવી ત્યાંથી સાચી જગ્યા શોધો.</div><div class="mu">ફક્ત જે ટેનામેન્ટ પર EC/RC રજિસ્ટ્રેશન છે, તે જ અહીં આવે છે. ⚠️ ચિહ્નવાળાં ડિફોલ્ટર છે.</div></div>
+<div class="r"><button class="g on" id="mpstreet">🗺️ નકશો</button><button class="g" id="mpsat">🛰️ સેટેલાઇટ (બિલ્ડિંગ જોવા)</button></div><div id="mpmap" style="height:300px;border-radius:14px;overflow:hidden;margin:10px 0;background:var(--bd)"></div>
 <div class="mu">🟢 લીલું = જાતે GPS/લેટ-લોંગથી સેવ કરેલું (સાચું) &nbsp; 🟠 નારંગી = સરનામા પરથી અંદાજ &nbsp; <span style="color:#c0392b">⬤⃝ લાલ કૂંડાળું = ડિફોલ્ટર</span></div>
 <div id="mplist"></div></div>
 
@@ -350,21 +350,31 @@ function renderGroups(){const g=new Map();baseSet().forEach(p=>{const k=locGroup
 $("mpglist").addEventListener("click",e=>{const t=e.target.closest("[data-grp]");if(!t)return;MPGRP=MPGRP===t.dataset.grp?"":t.dataset.grp;renderGroups();renderMapPins();renderMapList()});
 $("mpclr").onclick=()=>{MPGRP="";renderGroups();renderMapPins();renderMapList()};
 $("mpg").onchange=()=>{MPLVL=+$("mpg").value;MPGRP="";renderGroups();renderMapPins();renderMapList()};
-function hasReg(p){return CL(p).some(c=>!c.x)}
+$("mpstreet").onclick=()=>setTiles("street");
+$("mpsat").onclick=()=>setTiles("sat");
+function hasEC(p){return CL(p).some(c=>!c.x&&c.t==="EC")}
+function hasRC(p){return CL(p).some(c=>!c.x&&c.t==="RC")}
+function hasReg(p){return hasEC(p)||(hasRC(p)&&!hasEC(p))}
+function regType(p){return hasEC(p)?"EC":"ફક્ત RC"}
 function isDef(p){return CL(p).some(c=>!c.x&&c.df)}
 function baseSet(){return P.filter(hasReg)}
 function curSet(){const b=baseSet();return MPGRP?b.filter(p=>locGroup(p.tno,MPLVL)===MPGRP):b}
+let MAPBASE=null,MAPSTYLE="street";
+const TILES={street:["https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}],
+ sat:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri"}]};
+function setTiles(style){if(!MAPOBJ)return;if(MAPBASE)MAPOBJ.removeLayer(MAPBASE);const[url,opt]=TILES[style];MAPBASE=L.tileLayer(url,opt).addTo(MAPOBJ);MAPSTYLE=style;
+ $("mpsat").classList.toggle("on",style==="sat");$("mpstreet").classList.toggle("on",style==="street")}
 function ensureMap(){if(MAPOBJ)return!0;if(typeof L==="undefined"){$("mpmap").innerHTML='<div class="mu" style="padding:14px">નકશો બતાવવા માટે ઇન્ટરનેટ જોઈએ (એક વાર લોડ થયા પછી ફરી-ફરી ન જોઈએ).</div>';return!1}
- try{MAPOBJ=L.map("mpmap");L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(MAPOBJ);MAPLYR=L.layerGroup().addTo(MAPOBJ);MAPOBJ.setView([22.3,72.0],12);return!0}catch(e){$("mpmap").innerHTML='<div class="mu" style="padding:14px">નકશો લોડ ન થયો.</div>';return!1}}
+ try{MAPOBJ=L.map("mpmap");MAPLYR=L.layerGroup().addTo(MAPOBJ);MAPOBJ.setView([22.3,72.0],12);setTiles(MAPSTYLE);return!0}catch(e){$("mpmap").innerHTML='<div class="mu" style="padding:14px">નકશો લોડ ન થયો.</div>';return!1}}
 function renderMapPins(){if(!ensureMap())return;MAPLYR.clearLayers();const pts=[];
  curSet().forEach(p=>{if(!p.loc)return;const col=grpColor(locGroup(p.tno,MPLVL)),df=isDef(p),ring=df?"#c0392b":(p.loc.src==="manual"?"#1f8f4a":"#e08a1f");
   const m=L.circleMarker([p.loc.lat,p.loc.lng],{radius:10,color:ring,weight:df?4:3,dashArray:df?"4,3":null,fillColor:col,fillOpacity:.9,interactive:!0}).addTo(MAPLYR);
-  m.bindPopup(`<b>${E(p.tno)}</b>${df?' <span style="color:#c0392b">⚠️ ડિફોલ્ટર</span>':""}<br>${E(cl(p.addr||""))}<br><span class="mu">${p.loc.src==="manual"?"✓ GPS/ચોક્કસ":"અંદાજ (સરનામા પરથી)"}</span>`);
+  m.bindPopup(`<b>${E(p.tno)}</b> <span class="mu">(${regType(p)})</span>${df?' <span style="color:#c0392b">⚠️ ડિફોલ્ટર</span>':""}<br>${E(cl(p.addr||""))}<br><span class="mu">${p.loc.src==="manual"?"✓ GPS/ચોક્કસ":"અંદાજ (સરનામા પરથી)"}</span>`);
   pts.push([p.loc.lat,p.loc.lng])});
  if(pts.length)try{MAPOBJ.fitBounds(pts,{maxZoom:16,padding:[20,20]})}catch(e){}}
 function renderMapList(){const cs=curSet(),have=cs.filter(p=>p.loc),miss=cs.filter(p=>!p.loc),dc=cs.filter(isDef).length;
  $("mplist").innerHTML=`<div class="mu">EC/RC નોંધાયેલ ${cs.length} · જેમાંથી ડિફોલ્ટર ${dc} · લોકેશન છે ${have.length} · બાકી ${miss.length}</div>`+
-  miss.slice(0,60).map(p=>`<div class="cd"><b>${E(p.tno)}</b>${isDef(p)?' <span class="tg no">⚠️ ડિફોલ્ટર</span>':""}<div class="mu">${E(cl(p.addr||""))}</div><div class="r"><button data-gps="${E(p.tno)}">📍 GPS લો</button></div><div class="r"><input data-ll="${E(p.tno)}" placeholder="અથવા lat,long પેસ્ટ કરો (Google Maps)"><button class="g" data-llb="${E(p.tno)}">સેવ</button></div></div>`).join("")+
+  miss.slice(0,60).map(p=>`<div class="cd"><b>${E(p.tno)}</b> <span class="mu">(${regType(p)})</span>${isDef(p)?' <span class="tg no">⚠️ ડિફોલ્ટર</span>':""}<div class="mu">${E(cl(p.addr||""))}</div><div class="r"><button data-gps="${E(p.tno)}">📍 GPS લો</button><a class="g" style="text-decoration:none;text-align:center;display:inline-block;padding:11px 14px;border-radius:12px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cl(p.addr||p.tno))}">🔍 Google Maps પર શોધો</a></div><div class="r"><input data-ll="${E(p.tno)}" placeholder="અથવા lat,long પેસ્ટ કરો (Google Maps)"><button class="g" data-llb="${E(p.tno)}">સેવ</button></div></div>`).join("")+
   (miss.length>60?`<p class="mu">બીજા ${miss.length-60}, જૂથ પસંદ કરીને જુઓ</p>`:"")}
 function findP(tno){return P.find(p=>p.tno===tno)}
 $("mplist").addEventListener("click",async e=>{
