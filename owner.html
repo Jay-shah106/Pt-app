@@ -262,6 +262,8 @@ summary{color:var(--navy2);font-weight:750!important;padding:7px 2px!important}
 <div class="mu">કોઈ સોસાયટી/બિલ્ડિંગ પર ટેપ કરો તો મુખ્ય યાદીમાં એ નામથી શોધાય છે.</div></div>
 <div id="soclist"></div></div>
 <div class="ov" id="odef" style="z-index:5"><button class="g" id="defx">← પાછા</button><h1 id="deft">ડિફોલ્ટર યાદી</h1>
+<div class="mc"><input id="defq" placeholder="🔍 સંસ્થા / EC-RC નંબર / ટેનામેન્ટ શોધો" inputmode="search"></div>
+<div class="r"><button id="defxx">📊 Excel ડાઉનલોડ</button></div><div class="mu" id="defxm"></div>
 <div id="deflist"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -350,13 +352,28 @@ $("soclist").addEventListener("click",e=>{const t=e.target.closest("[data-socq]"
 function openSoc(){$("osoc").style.display="block";renderSoc()}
 $("socx").onclick=()=>$("osoc").style.display="none";
 $("st").addEventListener("click",e=>{e.target.closest("[data-soc]")&&openSoc()});
-function renderDef(type){const seen=new Set(),rows=[];
+let DEFROWS=[],DEFTYPE="";
+function nmHtml(u,l){return u?E(u):`<span style="font-family:\'LMG-Arun\'">${E(l||"")}</span>`}
+function renderDef(type){DEFTYPE=type;const other=type==="EC"?"RC":"EC",seen=new Set(),rows=[];
  P.forEach(p=>{CL(p).filter(c=>!c.x&&c.t===type&&c.df).forEach(c=>{const k=ckey(c.no);if(seen.has(k))return;seen.add(k);
-  rows.push({tno:p.tno,firm:c.firmT||c.firm||"",appl:c.applT||c.appl||"",no:c.no,on:c.df.on?fd(c.df.on):"",
-   amt:type==="EC"&&(c.df.prev!=null||c.df.cur!=null)?inr((c.df.prev||0)+(c.df.cur||0)):"",mob:c.mob||""})})});
+  const oc=CL(p).filter(x=>!x.x&&x.t===other);
+  rows.push({tno:p.tno,fU:c.firmT||"",fL:c.firm||"",oU:c.applT||"",oL:c.appl||"",no:c.no,on:c.df.on?fd(c.df.on):"",
+   amt:type==="EC"&&(c.df.prev!=null||c.df.cur!=null)?inr((c.df.prev||0)+(c.df.cur||0)):"",mob:c.mob||"",
+   other:oc.map(x=>({no:x.no,on:x.df&&x.df.on?fd(x.df.on):""}))})})});
  rows.sort((a,b)=>a.tno.localeCompare(b.tno));
- $("deft").textContent=type+" ડિફોલ્ટર યાદી ("+rows.length+")";
- $("deflist").innerHTML=rows.length?rows.map(r=>`<div class="cd" data-dt="${E(r.tno)}" style="cursor:pointer"><b>${E(r.tno)}</b><div>${E(r.firm)}</div><div class="mu">${E(r.appl)}</div><div class="mu">${E(r.no)}${r.on?" · "+r.on+" સુધી બાકી":""}${r.amt?" · ₹"+r.amt:""}</div>${r.mob?`<div>📞 <a href="tel:${E(r.mob)}">${E(r.mob)}</a></div>`:""}</div>`).join(""):'<p class="mu">કોઈ ડિફોલ્ટર નથી</p>'}
+ DEFROWS=rows;$("defq").value="";drawDef("")}
+function drawDef(q){const nq=nz(q),rows=DEFROWS.filter(r=>!nq||nz(r.tno).includes(nq)||nz(r.no).includes(nq)||nz(r.fU).includes(nq)||nz(r.fL).includes(nq));
+ $("deft").textContent=DEFTYPE+" ડિફોલ્ટર યાદી ("+rows.length+(nq?" / "+DEFROWS.length:"")+")";
+ $("deflist").innerHTML=rows.length?rows.map(r=>`<div class="cd" data-dt="${E(r.tno)}" style="cursor:pointer"><b>${E(r.tno)}</b><div>${nmHtml(r.fU,r.fL)}</div><div class="mu">${nmHtml(r.oU,r.oL)}</div><div class="mu">${E(r.no)}${r.on?" · "+r.on+" સુધી બાકી":""}${r.amt?" · ₹"+r.amt:""}</div>${r.mob?`<div>📞 <a href="tel:${E(r.mob)}">${E(r.mob)}</a></div>`:""}${r.other.length?`<div class="mu">${r.other.map(o=>(DEFTYPE==="EC"?"RC: ":"EC: ")+o.no+(o.on?" (ડિફોલ્ટર "+o.on+")":"")).join(" · ")}</div>`:`<span class="tg no">ફક્ત ${DEFTYPE} (${DEFTYPE==="EC"?"RC":"EC"} નથી)</span>`}</div>`).join(""):'<p class="mu">કોઈ ડિફોલ્ટર નથી</p>'}
+$("defq").oninput=()=>drawDef($("defq").value);
+$("defxx").onclick=()=>{const rows=DEFROWS.filter(r=>{const nq=nz($("defq").value);return!nq||nz(r.tno).includes(nq)||nz(r.no).includes(nq)||nz(r.fU).includes(nq)||nz(r.fL).includes(nq)});
+ if(!rows.length){$("defxm").textContent="કોઈ લીટી નથી";return}
+ const th=["ક્રમ","ટેનામેન્ટ નંબર","સંસ્થાનું નામ","માલિકનું નામ",DEFTYPE+" નંબર","બાકી તારીખ","રકમ","મોબાઇલ",(DEFTYPE==="EC"?"RC":"EC")+" વિગત"],
+  nm2=(u,l)=>u?u:{v:l,s:2};
+ const o=rows.map((r,i)=>[i+1,r.tno,nm2(r.fU,r.fL),nm2(r.oU,r.oL),r.no,r.on,r.amt?{n:+String(r.amt).replace(/,/g,"")}:"",r.mob,r.other.map(x=>x.no+(x.on?" ("+x.on+")":"")).join("; ")]);
+ const a=makeXlsx(th,o,[6,20,30,26,20,14,12,14,30]),s=document.createElement("a");
+ s.href=URL.createObjectURL(a),s.download=DEFTYPE+"-defaulters-"+today()+".xlsx",document.body.appendChild(s),s.click(),s.remove();
+ $("defxm").textContent="✓ "+rows.length+" લીટી ડાઉનલોડ થઈ"};
 $("deflist").addEventListener("click",e=>{const t=e.target.closest("[data-dt]");if(!t||e.target.closest("a"))return;$("odef").style.display="none";detail(t.dataset.dt)});
 function openDef(type){$("odef").style.display="block";renderDef(type)}
 $("defx").onclick=()=>$("odef").style.display="none";
